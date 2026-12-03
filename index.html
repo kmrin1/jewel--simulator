@@ -1,0 +1,905 @@
+코어 보석 계산기(3).html
+
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>코어 보석 계산기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<style>
+/* Layout: 왼쪽에 코어·보석 입력, 오른쪽에 코어별 배치 결과. 좁은 화면에서는 한 열로 쌓고 계산 버튼은 하단 고정 */
+:root {
+  --bg: #edf0f5;
+  --surface: #ffffff;
+  --surface-2: #f4f6fa;
+  --ink: #16202e;
+  --muted: #5a6678;
+  --line: #d3dae4;
+  --accent: #1f4fe0;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3eaff;
+  --good: #17803d;
+  --warn: #a4570b;
+  --bad: #b42318;
+  --bad-soft: #fde8e6;
+  --t-anc: #a86a0c;
+  --t-myth: #b8304f;
+  --t-leg: #5f3fc4;
+  --font-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-num: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1520;
+    --surface: #162030;
+    --surface-2: #1c283b;
+    --ink: #e5ebf4;
+    --muted: #94a1b5;
+    --line: #2a3649;
+    --accent: #7b9cff;
+    --accent-ink: #0b1226;
+    --accent-soft: #223256;
+    --good: #55c27d;
+    --warn: #e5a04d;
+    --bad: #ff8b7e;
+    --bad-soft: #3b1f21;
+    --t-anc: #e0a24a;
+    --t-myth: #f07a96;
+    --t-leg: #a592ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1520;
+  --surface: #162030;
+  --surface-2: #1c283b;
+  --ink: #e5ebf4;
+  --muted: #94a1b5;
+  --line: #2a3649;
+  --accent: #7b9cff;
+  --accent-ink: #0b1226;
+  --accent-soft: #223256;
+  --good: #55c27d;
+  --warn: #e5a04d;
+  --bad: #ff8b7e;
+  --bad-soft: #3b1f21;
+  --t-anc: #e0a24a;
+  --t-myth: #f07a96;
+  --t-leg: #a592ff;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  padding-block: 20px 140px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 20px; }
+h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+h2 { font-size: 15px; font-weight: 700; margin: 0; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.formula { font-family: var(--font-num); font-size: 13px; color: var(--muted); }
+
+.cols { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 940px) { .cols { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } }
+.stack { display: grid; gap: 20px; min-width: 0; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; }
+.hint { color: var(--muted); font-size: 13px; margin: 0; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.btn { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font-size: 13px; font-weight: 500; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; font-size: 15px; padding: 9px 22px; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn[disabled] { opacity: 0.55; cursor: default; }
+.btn.stop { color: var(--bad); }
+
+.num {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 4px 6px;
+  font-family: var(--font-num);
+  font-size: 14px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.num.invalid { border-color: var(--bad); background: var(--bad-soft); }
+
+/* cores */
+.core-row { display: grid; grid-template-columns: 52px 1fr 1fr auto; gap: 8px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.core-row:first-of-type { border-top: 0; padding-top: 0; }
+.tier { font-weight: 800; font-size: 14px; }
+.tier.anc { color: var(--t-anc); }
+.tier.myth { color: var(--t-myth); }
+.tier.leg { color: var(--t-leg); }
+.field { display: grid; gap: 2px; font-size: 12px; color: var(--muted); min-width: 0; }
+.stepper { display: inline-flex; align-items: center; gap: 4px; }
+.stepper button { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2); font-size: 16px; line-height: 1; }
+.stepper button:hover:not([disabled]) { border-color: var(--accent); }
+.stepper button[disabled] { opacity: 0.4; cursor: default; }
+.stepper output { min-width: 24px; text-align: center; font-family: var(--font-num); font-weight: 600; font-size: 16px; }
+.core-total { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+
+/* gem table */
+.tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; }
+.gems th { font-size: 12px; font-weight: 500; color: var(--muted); text-align: right; padding: 6px 4px; background: var(--surface-2); position: sticky; top: 0; }
+.gems th:first-child, .gems td:first-child { text-align: left; padding-left: 10px; }
+.gems td { padding: 3px 4px; border-top: 1px solid var(--line); }
+.gems td.idx { font-family: var(--font-num); color: var(--muted); font-size: 12px; width: 34px; }
+.gems td.asg { font-size: 12px; font-weight: 700; white-space: nowrap; text-align: left; min-width: 52px; padding-left: 8px; }
+.gems td.del { width: 28px; }
+.gems td.del button { border: 0; background: transparent; color: var(--muted); font-size: 16px; padding: 2px 6px; border-radius: 4px; }
+.gems td.del button:hover { color: var(--bad); }
+.gems .c-anc { color: var(--t-anc); }
+.gems .c-myth { color: var(--t-myth); }
+.gems .c-leg { color: var(--t-leg); }
+.gems-wrap { max-height: 560px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.gems-wrap .table-scroll { border: 0; border-radius: 0; overflow: visible; }
+textarea#paste-box {
+  width: 100%; min-height: 120px; resize: vertical; background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 6px; padding: 8px; font-family: var(--font-num); font-size: 13px;
+}
+.paste { display: grid; gap: 8px; margin-bottom: 12px; }
+.paste-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.msg { font-size: 13px; color: var(--bad); margin: 8px 0 0; }
+
+/* results */
+.summary { display: grid; gap: 10px; }
+.big { font-family: var(--font-num); font-size: 40px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.eq { font-family: var(--font-num); font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.eq b { color: var(--ink); font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; width: fit-content; }
+.chip.ok { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.chip.near { background: var(--accent-soft); color: var(--accent); }
+.chip.bad { background: var(--bad-soft); color: var(--bad); }
+.chip.stale { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.explain { font-size: 13px; color: var(--muted); margin: 0; }
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card-head .tier { font-size: 15px; }
+.sub-total { font-family: var(--font-num); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meters { display: grid; gap: 6px; }
+.meter { display: grid; grid-template-columns: 38px 1fr auto; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.meter .bar { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; border: 1px solid var(--line); }
+.meter .bar i { display: block; height: 100%; background: var(--accent); }
+.meter .val { font-family: var(--font-num); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meter .val em { font-style: normal; color: var(--good); }
+.mini th { font-size: 11px; font-weight: 500; color: var(--muted); text-align: right; padding: 2px 4px; }
+.mini td { text-align: right; padding: 3px 4px; font-family: var(--font-num); font-size: 13px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.mini th:first-child, .mini td:first-child { text-align: left; color: var(--muted); }
+.unused { font-family: var(--font-num); font-size: 13px; color: var(--muted); margin: 0; word-break: break-word; }
+.empty { color: var(--muted); padding: 20px 0; }
+
+/* run bar */
+.runbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  background: var(--surface); border-top: 1px solid var(--line);
+  padding-top: 10px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.runbar-in { max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.runbar-left { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.runbar select { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font-size: 13px; }
+.status { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.runbar-right { display: flex; align-items: center; gap: 10px; }
+
+@media (max-width: 520px) {
+  .core-row { grid-template-columns: 44px 1fr 1fr; }
+  .core-row .stepper { grid-column: 1 / -1; justify-self: end; }
+  .big { font-size: 34px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="wrap">
+  <noscript>
+    <section class="panel" style="border-color:var(--bad)">
+      <h2 style="color:var(--bad)">이 화면에서는 계산기가 작동하지 않습니다</h2>
+      <p class="hint" style="margin-top:6px;color:var(--ink)">스크립트 실행이 막힌 미리보기 화면입니다. 파일 앱이나 메신저의 미리보기가 아니라 Chrome, Safari 같은 브라우저에서 열어 주세요.</p>
+    </section>
+  </noscript>
+  <div class="head">
+    <div>
+      <h1>코어 보석 계산기</h1>
+      <p class="sub">코어마다 점수를 채우면서 공격력 합 × 증폭 합이 가장 커지는 배치를 찾습니다.</p>
+    </div>
+    <div class="formula">코어당 보석 4개 · 용량 합 ≤ 코어 용량 · 점수 합 ≥ 코어 점수</div>
+  </div>
+
+  <div class="cols">
+    <div class="stack">
+      <section class="panel" aria-labelledby="h-cores">
+        <div class="panel-head">
+          <h2 id="h-cores">코어</h2>
+          <p class="hint">종류별 개수를 정하세요. 최대 6개입니다.</p>
+        </div>
+        <div id="cores"></div>
+        <p class="core-total" id="core-total"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-gems">
+        <div class="panel-head">
+          <h2 id="h-gems">보석 <span id="gem-count" class="hint"></span></h2>
+          <div class="tools">
+            <button class="btn" id="btn-add" type="button">행 추가</button>
+            <button class="btn" id="btn-paste" type="button">붙여넣기</button>
+            <button class="btn" id="btn-sample" type="button">예시 불러오기</button>
+            <button class="btn" id="btn-clear" type="button">모두 지우기</button>
+          </div>
+        </div>
+        <div class="paste" id="paste" hidden>
+          <p class="hint">한 줄에 보석 하나씩, 순서는 용량 점수 공격력 증폭입니다. 공백, 쉼표, 탭으로 나눠도 됩니다.</p>
+          <textarea id="paste-box" spellcheck="false" placeholder="5 7 3 4&#10;4 8 6 2&#10;3 6 5 5"></textarea>
+          <div class="paste-actions">
+            <button class="btn primary" id="paste-apply" type="button" style="font-size:13px;padding:6px 14px">이 목록으로 바꾸기</button>
+            <button class="btn" id="paste-cancel" type="button">닫기</button>
+            <span class="hint" id="paste-msg"></span>
+          </div>
+        </div>
+        <div class="gems-wrap">
+          <div class="table-scroll">
+            <table class="gems">
+              <thead><tr><th>#</th><th>용량</th><th>점수</th><th>공격력</th><th>증폭</th><th style="text-align:left;padding-left:8px">배치</th><th></th></tr></thead>
+              <tbody id="gem-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <p class="msg" id="gem-msg" hidden></p>
+        <p class="hint" id="sample-note" style="margin-top:8px">지금 표의 값은 예시입니다. 가지고 있는 보석으로 바꿔 입력하세요.</p>
+      </section>
+    </div>
+
+    <div class="stack" id="result" aria-live="polite"></div>
+  </div>
+</div>
+
+<div class="runbar">
+  <div class="runbar-in">
+    <div class="runbar-left">
+      <label for="time-sel">탐색 시간</label>
+      <select id="time-sel">
+        <option value="5000">5초 (빠름)</option>
+        <option value="10000" selected>10초 (기본)</option>
+        <option value="20000">20초</option>
+        <option value="40000">40초 (정밀)</option>
+      </select>
+      <span class="status" id="status"></span>
+    </div>
+    <div class="runbar-right">
+      <button class="btn stop" id="btn-stop" type="button" hidden>중지</button>
+      <button class="btn primary" id="btn-run" type="button">계산하기</button>
+    </div>
+  </div>
+</div>
+
+<script type="text/plain" id="solver-src">// gems: [{x,y,a,b}], cores: [{cap,score}], opts:{timeMs}
+function solve(gems, cores, opts) {
+  opts = opts || {};
+  const timeMs = opts.timeMs || 10000;
+  const t0 = Date.now();
+  const n = gems.length, K = cores.length, SZ = 4;
+  if (n < SZ * K) return { error: '보석이 부족합니다 (필요 ' + SZ * K + '개, 보유 ' + n + '개)' };
+  // identical-gem symmetry: prevSame[g] = earlier identical gem index or -1
+  const prevSame = new Array(n).fill(-1);
+  const seen = new Map();
+  for (let i = 0; i < n; i++) {
+    const g = gems[i], key = g.x + '|' + g.y + '|' + g.a + '|' + g.b;
+    if (seen.has(key)) prevSame[i] = seen.get(key);
+    seen.set(key, i);
+  }
+  // combos per distinct core type
+  const typeKey = c => c.cap + '|' + c.score;
+  const typeCombos = new Map();
+  function build(c) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const gi = gems[i];
+      for (let j = i + 1; j < n; j++) {
+        const gj = gems[j];
+        const cx2 = gi.x + gj.x; if (cx2 > c.cap) continue;
+        for (let k = j + 1; k < n; k++) {
+          const gk = gems[k];
+          const cx3 = cx2 + gk.x; if (cx3 > c.cap) continue;
+          for (let l = k + 1; l < n; l++) {
+            const gl = gems[l];
+            if (cx3 + gl.x > c.cap) continue;
+            if (gi.y + gj.y + gk.y + gl.y < c.score) continue;
+            out.push({ idx: [i, j, k, l], a: gi.a + gj.a + gk.a + gl.a, b: gi.b + gj.b + gk.b + gl.b });
+          }
+        }
+      }
+    }
+    return out;
+  }
+  for (const c of cores) { const k = typeKey(c); if (!typeCombos.has(k)) typeCombos.set(k, build(c)); }
+  let sa = 0, sb = 0;
+  for (const g of gems) { sa = Math.max(sa, g.a); sb = Math.max(sb, g.b); }
+  sa = sa || 1; sb = sb || 1;
+  for (const [k, arr] of typeCombos) {
+    arr.sort((p, q) => (q.a / sa + q.b / sb) - (p.a / sa + p.b / sb));
+    for (const cb of arr) { // masks
+      let lo = 0, hi = 0;
+      for (const g of cb.idx) { if (g < 31) lo |= (1 << g); else hi |= (1 << (g - 31)); }
+      cb.lo = lo; cb.hi = hi;
+    }
+  }
+  // order cores: fewest combos first, identical types adjacent
+  const order = cores.map((c, i) => i).sort((p, q) => {
+    const cp = typeCombos.get(typeKey(cores[p])).length, cq = typeCombos.get(typeKey(cores[q])).length;
+    if (cp !== cq) return cp - cq;
+    return typeKey(cores[p]) < typeKey(cores[q]) ? -1 : 1;
+  });
+  for (const i of order) if (typeCombos.get(typeKey(cores[i])).length === 0) return { infeasible: true, reason: '코어 (용량 ' + cores[i].cap + ', 점수 ' + cores[i].score + ')를 만족하는 보석 4개 조합이 없습니다.' };
+  const lists = order.map(i => typeCombos.get(typeKey(cores[i])));
+  const sameAsPrev = order.map((ci, p) => p > 0 && typeKey(cores[order[p - 1]]) === typeKey(cores[ci]));
+  // sorted gem lists for bounds
+  const LAMS = [0.5, 0.7, 0.85, 1, 1.2, 1.45, 2];
+  const NL = LAMS.length;
+  const wA = LAMS.map(l => l * (sb / sa) ** 0.5), wB = LAMS.map(l => 1 / l / (sb / sa) ** 0.5);
+  // weights chosen so that lam=1 balances scaled magnitudes; AM-GM: A*B <= ((wA*A + wB*B)^2) / (4*wA*wB)
+  const val = LAMS.map((l, k) => gems.map(g => wA[k] * g.a + wB[k] * g.b));
+  const orders = LAMS.map((l, k) => gems.map((g, i) => i).sort((p, q) => val[k][q] - val[k][p]));
+  // static per-core best combo value per lambda, suffix sums
+  const suf = LAMS.map((l, k) => {
+    const arr = new Array(K + 1).fill(0);
+    for (let p = K - 1; p >= 0; p--) {
+      let mx = 0;
+      for (const cb of lists[p]) { const v = wA[k] * cb.a + wB[k] * cb.b; if (v > mx) mx = v; }
+      arr[p] = arr[p + 1] + mx;
+    }
+    return arr;
+  });
+  const usedArr = new Uint8Array(n);
+  let best = (opts.initBest || -1), bestSel = null, nodes = 0, timedOut = false, completed = true;
+  const sel = new Array(K).fill(-1);
+  function topSum(k, m) {
+    const ord = orders[k], v = val[k];
+    let s = 0, c = 0;
+    for (let t = 0; t < n && c < m; t++) { const g = ord[t]; if (!usedArr[g]) { s += v[g]; c++; } }
+    return s;
+  }
+  function upper(p, A, B) {
+    const m = (K - p) * SZ;
+    let ub = Infinity;
+    for (let k = 0; k < NL; k++) {
+      let add = topSum(k, m);
+      const st = suf[k][p]; if (st < add) add = st;
+      const S = wA[k] * A + wB[k] * B + add;
+      const u = S * S / (4 * wA[k] * wB[k]);
+      if (u < ub) ub = u;
+    }
+    return ub;
+  }
+  function dfs(p, A, B) {
+    if (timedOut) return;
+    if ((++nodes & 1023) === 0 && Date.now() - t0 > timeMs) { timedOut = true; return; }
+    if (p === K) {
+      const v = A * B;
+      if (v > best) { best = v; bestSel = sel.slice(); }
+      return;
+    }
+    if (upper(p, A, B) <= best + 1e-9) return;
+    const list = lists[p];
+    let start = 0;
+    if (sameAsPrev[p]) start = sel[p - 1] + 1;
+    for (let ci = start; ci < list.length; ci++) {
+      const cb = list[ci];
+      const id = cb.idx;
+      if (usedArr[id[0]] || usedArr[id[1]] || usedArr[id[2]] || usedArr[id[3]]) continue;
+      // identical-gem canonical: previous identical gem must be used already or in this combo
+      let ok = true;
+      for (let t = 0; t < 4; t++) {
+        const ps = prevSame[id[t]];
+        if (ps >= 0 && !usedArr[ps] && id.indexOf(ps) < 0) { ok = false; break; }
+      }
+      if (!ok) continue;
+      // quick bound with this combo
+      for (let t = 0; t < 4; t++) usedArr[id[t]] = 1;
+      sel[p] = ci;
+      dfs(p + 1, A + cb.a, B + cb.b);
+      for (let t = 0; t < 4; t++) usedArr[id[t]] = 0;
+      if (timedOut) return;
+    }
+    sel[p] = -1;
+  }
+  dfs(0, 0, 0);
+  if (!bestSel && opts.initBest) return { noImprove: true, optimal: !timedOut, nodes, ms: Date.now() - t0 };
+  if (!bestSel) return { infeasible: !timedOut, timedOut, nodes, reason: timedOut ? '제한 시간 안에 조건을 만족하는 조합을 찾지 못했습니다.' : '모든 코어의 점수 조건을 동시에 만족하는 조합이 없습니다.' };
+  const result = new Array(K);
+  let TA = 0, TB = 0;
+  for (let p = 0; p < K; p++) {
+    const cb = lists[p][bestSel[p]];
+    result[order[p]] = { gems: cb.idx.slice(), a: cb.a, b: cb.b };
+    TA += cb.a; TB += cb.b;
+  }
+  return { cores: result, totalA: TA, totalB: TB, value: TA * TB, optimal: !timedOut, nodes, ms: Date.now() - t0 };
+}
+
+
+// simulated annealing over assignments; returns {value, assign} or null
+function anneal(gems, cores, timeMs, seed) {
+  const n = gems.length, K = cores.length, SZ = 4, S = K * SZ;
+  let rs = (seed || 12345) >>> 0;
+  const rnd = () => { rs = (Math.imul(rs, 1664525) + 1013904223) >>> 0; return rs / 4294967296; };
+  const t0 = Date.now();
+  let bestV = -1, bestAssign = null;
+  let maxA = 0, maxB = 0; for (const g of gems) { maxA = Math.max(maxA, g.a); maxB = Math.max(maxB, g.b); }
+  const PEN = maxA * maxB * 6; // penalty per unit violation (in product units)
+  while (Date.now() - t0 < timeMs) {
+    // random start: slot -> gem; slots 0..S-1, pool = rest
+    const perm = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+    const slot = perm; // slot[i] for i<S in cores, rest in pool
+    const sx = new Array(K).fill(0), sy = new Array(K).fill(0);
+    let A = 0, B = 0;
+    for (let i = 0; i < S; i++) { const g = gems[slot[i]], c = (i / SZ) | 0; sx[c] += g.x; sy[c] += g.y; A += g.a; B += g.b; }
+    const viol = (c) => Math.max(0, sx[c] - cores[c].cap) + Math.max(0, cores[c].score - sy[c]);
+    let V = 0; for (let c = 0; c < K; c++) V += viol(c);
+    const iters = 150000 + 6000 * n;
+    let T0 = maxA * maxB * 1.0, T1 = 0.3;
+    for (let it = 0; it < iters; it++) {
+      const T = T0 * Math.pow(T1 / T0, it / iters);
+      const i = Math.floor(rnd() * S);
+      let j = Math.floor(rnd() * n); if (j === i) continue;
+      const gi = gems[slot[i]], gj = gems[slot[j]];
+      const ci = (i / SZ) | 0, cj = j < S ? (j / SZ) | 0 : -1;
+      if (ci === cj) continue;
+      const oldV = viol(ci) + (cj >= 0 ? viol(cj) : 0);
+      const oldObj = A * B - PEN * V;
+      // apply
+      sx[ci] += gj.x - gi.x; sy[ci] += gj.y - gi.y;
+      if (cj >= 0) { sx[cj] += gi.x - gj.x; sy[cj] += gi.y - gj.y; }
+      const nA = A + gj.a - gi.a + (cj >= 0 ? gi.a - gj.a : 0), nB = B + gj.b - gi.b + (cj >= 0 ? gi.b - gj.b : 0);
+      const newV = V - oldV + viol(ci) + (cj >= 0 ? viol(cj) : 0);
+      const newObj = nA * nB - PEN * newV;
+      const d = newObj - oldObj;
+      if (d >= 0 || rnd() < Math.exp(d / T)) {
+        const tmp = slot[i]; slot[i] = slot[j]; slot[j] = tmp; A = nA; B = nB; V = newV;
+        if (V === 0 && A * B > bestV) { bestV = A * B; bestAssign = slot.slice(0, S); }
+      } else {
+        sx[ci] -= gj.x - gi.x; sy[ci] -= gj.y - gi.y;
+        if (cj >= 0) { sx[cj] -= gi.x - gj.x; sy[cj] -= gi.y - gj.y; }
+      }
+    }
+  }
+  return bestAssign ? { value: bestV, assign: bestAssign } : null;
+}
+
+
+function solveAll(gems, cores, opts) {
+  opts = opts || {};
+  const total = opts.timeMs || 10000;
+  const prog = opts.onProgress || function () {};
+  const t0 = Date.now();
+  const K = cores.length;
+  const quick = solve(gems, cores, { timeMs: 1 });
+  if (quick.error) return quick;
+  if (quick.infeasible && !quick.timedOut) return quick;
+  const SEEDS = 4;
+  const saTime = Math.max(400, total * 0.6 / SEEDS);
+  let sa = null, hits = 0, ran = 0;
+  const vals = [];
+  for (let s = 0; s < SEEDS; s++) {
+    prog('조합 탐색 ' + (s + 1) + '/' + SEEDS);
+    const r = anneal(gems, cores, saTime, 11 + s * 97);
+    ran++;
+    vals.push(r ? r.value : -1);
+    if (r && (!sa || r.value > sa.value)) sa = r;
+  }
+  if (sa) for (const v of vals) if (v === sa.value) hits++;
+  prog('최적 여부 확인 중');
+  const rest = Math.max(500, total - (Date.now() - t0));
+  const ex = solve(gems, cores, { timeMs: rest, initBest: sa ? sa.value : -1 });
+  let out;
+  if (ex.cores) {
+    out = ex;
+  } else if (sa) {
+    const res = [];
+    let TA = 0, TB = 0;
+    for (let c = 0; c < K; c++) {
+      const idx = sa.assign.slice(c * 4, c * 4 + 4).sort(function (p, q) { return p - q; });
+      let a = 0, b = 0;
+      for (const g of idx) { a += gems[g].a; b += gems[g].b; }
+      res.push({ gems: idx, a: a, b: b });
+      TA += a; TB += b;
+    }
+    out = { cores: res, totalA: TA, totalB: TB, value: TA * TB, optimal: !!ex.optimal };
+  } else {
+    return { infeasible: true, reason: ex.reason || '제한 시간 안에 조건을 만족하는 조합을 찾지 못했습니다. 탐색 시간을 늘려 보세요.', timedOut: !!ex.timedOut };
+  }
+  out.agree = hits; out.runs = ran;
+  out.ms = Date.now() - t0;
+  return out;
+}
+</script>
+<script>
+(function () {
+  'use strict';
+  var MAX_GEMS = 50, MAX_CORES = 6;
+  var TIERS = [
+    { key: 'anc', name: '고대', cap: 20, score: 32, count: 2 },
+    { key: 'myth', name: '신화', cap: 17, score: 28, count: 2 },
+    { key: 'leg', name: '전설', cap: 14, score: 20, count: 1 }
+  ];
+  var gems = [];          // {x,y,a,b} as strings
+  var isSample = true;
+  var assign = {};        // row index -> {label, key}
+  var last = null;        // last result context
+  var stale = false;
+  var worker = null, timer = null, startedAt = 0;
+
+  function $(id) { return document.getElementById(id); }
+  function fmt(n) { return Number(n).toLocaleString('ko-KR'); }
+
+  function sampleGems() {
+    var s = 7, out = [];
+    function r() { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }
+    for (var i = 0; i < 40; i++) {
+      out.push({
+        x: String(2 + Math.floor(r() * 6)),
+        y: String(3 + Math.floor(r() * 7)),
+        a: String(1 + Math.floor(r() * 9)),
+        b: String(1 + Math.floor(r() * 9))
+      });
+    }
+    return out;
+  }
+
+  /* ---------- persistence (per-viewer convenience only) ---------- */
+  function save() {
+    try {
+      localStorage.setItem('gemcalc.v1', JSON.stringify({ tiers: TIERS, gems: gems, sample: isSample }));
+    } catch (e) {}
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem('gemcalc.v1');
+      if (!raw) return false;
+      var d = JSON.parse(raw);
+      if (d && d.tiers && d.tiers.length === 3 && Array.isArray(d.gems)) {
+        for (var i = 0; i < 3; i++) {
+          TIERS[i].cap = Number(d.tiers[i].cap) || TIERS[i].cap;
+          TIERS[i].score = Number(d.tiers[i].score) || TIERS[i].score;
+          TIERS[i].count = Math.max(0, Math.min(MAX_CORES, Number(d.tiers[i].count) || 0));
+        }
+        gems = d.gems.slice(0, MAX_GEMS).map(function (g) {
+          return { x: String(g.x == null ? '' : g.x), y: String(g.y == null ? '' : g.y), a: String(g.a == null ? '' : g.a), b: String(g.b == null ? '' : g.b) };
+        });
+        isSample = !!d.sample;
+        return gems.length > 0;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  /* ---------- cores ---------- */
+  function totalCores() { return TIERS.reduce(function (s, t) { return s + t.count; }, 0); }
+  function renderCores() {
+    var host = $('cores');
+    host.innerHTML = '';
+    TIERS.forEach(function (t, i) {
+      var row = document.createElement('div');
+      row.className = 'core-row';
+      row.innerHTML =
+        '<span class="tier ' + t.key + '">' + t.name + '</span>' +
+        '<label class="field" for="cap-' + t.key + '">용량<input class="num" id="cap-' + t.key + '" inputmode="numeric" value="' + t.cap + '"></label>' +
+        '<label class="field" for="score-' + t.key + '">필요 점수<input class="num" id="score-' + t.key + '" inputmode="numeric" value="' + t.score + '"></label>' +
+        '<div class="stepper"><button type="button" id="dec-' + t.key + '" aria-label="' + t.name + ' 코어 줄이기">−</button>' +
+        '<output id="cnt-' + t.key + '">' + t.count + '</output>' +
+        '<button type="button" id="inc-' + t.key + '" aria-label="' + t.name + ' 코어 늘리기">+</button></div>';
+      host.appendChild(row);
+      row.querySelector('#cap-' + t.key).addEventListener('input', function (e) { t.cap = Number(e.target.value) || 0; markStale(); save(); });
+      row.querySelector('#score-' + t.key).addEventListener('input', function (e) { t.score = Number(e.target.value) || 0; markStale(); save(); });
+      row.querySelector('#dec-' + t.key).addEventListener('click', function () { if (t.count > 0) { t.count--; coreCountChanged(); } });
+      row.querySelector('#inc-' + t.key).addEventListener('click', function () { if (totalCores() < MAX_CORES) { t.count++; coreCountChanged(); } });
+    });
+    updateCoreButtons();
+  }
+  function updateCoreButtons() {
+    var tot = totalCores();
+    TIERS.forEach(function (t) {
+      $('cnt-' + t.key).textContent = t.count;
+      $('dec-' + t.key).disabled = t.count <= 0;
+      $('inc-' + t.key).disabled = tot >= MAX_CORES;
+    });
+    $('core-total').textContent = '코어 ' + tot + '개, 필요한 보석 ' + (tot * 4) + '개';
+  }
+  function coreCountChanged() { updateCoreButtons(); markStale(); save(); }
+
+  /* ---------- gems ---------- */
+  var FIELDS = ['x', 'y', 'a', 'b'];
+  var FNAME = { x: '용량', y: '점수', a: '공격력', b: '증폭' };
+  function renderGems() {
+    var body = $('gem-body');
+    body.innerHTML = '';
+    gems.forEach(function (g, i) {
+      var tr = document.createElement('tr');
+      var h = '<td class="idx">' + (i + 1) + '</td>';
+      FIELDS.forEach(function (f) {
+        h += '<td><input class="num" id="g-' + i + '-' + f + '" inputmode="decimal" aria-label="보석 ' + (i + 1) + ' ' + FNAME[f] + '" value="' + g[f] + '"></td>';
+      });
+      h += '<td class="asg" id="asg-' + i + '"></td>';
+      h += '<td class="del"><button type="button" id="del-' + i + '" aria-label="보석 ' + (i + 1) + ' 삭제">×</button></td>';
+      tr.innerHTML = h;
+      body.appendChild(tr);
+      FIELDS.forEach(function (f) {
+        tr.querySelector('#g-' + i + '-' + f).addEventListener('input', function (e) {
+          g[f] = e.target.value; isSample = false; e.target.classList.remove('invalid'); gemsEdited();
+        });
+      });
+      tr.querySelector('#del-' + i).addEventListener('click', function () {
+        gems.splice(i, 1); isSample = false; assign = {}; renderGems(); gemsEdited();
+      });
+    });
+    paintAssign();
+    updateGemCount();
+  }
+  function updateGemCount() {
+    $('gem-count').textContent = gems.length + ' / ' + MAX_GEMS + '개';
+    $('btn-add').disabled = gems.length >= MAX_GEMS;
+    $('sample-note').hidden = !isSample;
+  }
+  function gemsEdited() { assign = {}; paintAssign(); updateGemCount(); markStale(); save(); }
+  function paintAssign() {
+    for (var i = 0; i < gems.length; i++) {
+      var td = $('asg-' + i);
+      if (!td) continue;
+      var a = assign[i];
+      td.textContent = a ? a.label : '';
+      td.className = 'asg' + (a ? ' c-' + a.key : '');
+    }
+  }
+
+  function parseGems() {
+    var rows = [], rowOf = [], bad = [];
+    gems.forEach(function (g, i) {
+      var vals = FIELDS.map(function (f) { return String(g[f]).trim(); });
+      if (vals.every(function (v) { return v === ''; })) return;
+      var nums = vals.map(function (v) { return v === '' ? NaN : Number(v); });
+      var ok = nums.every(function (n) { return isFinite(n) && n >= 0; }) && nums[0] > 0;
+      if (!ok) { bad.push(i); return; }
+      rows.push({ x: nums[0], y: nums[1], a: nums[2], b: nums[3] });
+      rowOf.push(i);
+    });
+    return { rows: rows, rowOf: rowOf, bad: bad };
+  }
+
+  /* ---------- result rendering ---------- */
+  function markStale() {
+    if (!last) return;
+    stale = true;
+    var c = document.getElementById('stale-chip');
+    if (c) c.hidden = false;
+  }
+
+  function renderEmpty(text) {
+    $('result').innerHTML = '<section class="panel"><p class="empty">' + text + '</p></section>';
+  }
+
+  function renderFail(text) {
+    $('result').innerHTML = '<section class="panel summary"><span class="chip bad">조건을 만족하는 배치 없음</span><p class="explain" style="color:var(--ink);font-size:14px">' + text + '</p></section>';
+  }
+
+  function renderResult(res, ctx) {
+    var host = $('result');
+    var chip, note;
+    if (res.optimal) {
+      chip = '<span class="chip ok">최적 조합으로 확인됨</span>';
+      note = '가능한 모든 배치를 따져 이 값보다 큰 조합이 없음을 확인했습니다.';
+    } else {
+      chip = '<span class="chip near">최선 조합</span>';
+      note = '서로 다른 출발점에서 ' + res.runs + '번 찾아 ' + res.agree + '번이 이 값에 도달했습니다. 전부를 따져 증명하지는 못했으니, 더 확실히 하려면 탐색 시간을 늘려 다시 계산하세요.';
+    }
+    var html = '<section class="panel summary">' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">' + chip +
+      '<span class="chip stale" id="stale-chip" hidden>입력이 바뀌었습니다. 다시 계산하세요</span></div>' +
+      '<div class="big">' + fmt(res.value) + '</div>' +
+      '<div class="eq">공격력 <b>' + fmt(res.totalA) + '</b> × 증폭 <b>' + fmt(res.totalB) + '</b></div>' +
+      '<p class="explain">' + note + '</p></section>';
+
+    html += '<div class="cards">';
+    var usedSet = {};
+    res.cores.forEach(function (c, ci) {
+      var core = ctx.cores[ci];
+      var sx = 0, sy = 0;
+      var rowsHtml = '';
+      c.gems.forEach(function (gi) {
+        var g = ctx.rows[gi];
+        sx += g.x; sy += g.y;
+        usedSet[gi] = true;
+        rowsHtml += '<tr><td>#' + (ctx.rowOf[gi] + 1) + '</td><td>' + g.x + '</td><td>' + g.y + '</td><td>' + g.a + '</td><td>' + g.b + '</td></tr>';
+      });
+      var capPct = Math.min(100, core.cap ? sx / core.cap * 100 : 0);
+      var scPct = Math.min(100, core.score ? sy / core.score * 100 : 100);
+      var over = sy - core.score;
+      html += '<article class="card">' +
+        '<div class="card-head"><span class="tier ' + core.tier.key + '">' + core.label + '</span>' +
+        '<span class="sub-total">공격력 ' + fmt(c.a) + ' · 증폭 ' + fmt(c.b) + '</span></div>' +
+        '<div class="meters">' +
+        '<div class="meter"><span>용량</span><span class="bar"><i style="width:' + capPct + '%"></i></span><span class="val">' + sx + ' / ' + core.cap + '</span></div>' +
+        '<div class="meter"><span>점수</span><span class="bar"><i style="width:' + scPct + '%"></i></span><span class="val">' + sy + ' / ' + core.score + (over > 0 ? ' <em>+' + over + '</em>' : '') + '</span></div>' +
+        '</div>' +
+        '<table class="mini"><thead><tr><th>보석</th><th>용량</th><th>점수</th><th>공격력</th><th>증폭</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+        '</article>';
+    });
+    html += '</div>';
+
+    var unused = [];
+    for (var i = 0; i < ctx.rows.length; i++) if (!usedSet[i]) unused.push('#' + (ctx.rowOf[i] + 1));
+    html += '<section class="panel"><h2 style="margin-bottom:6px">사용하지 않는 보석 ' + unused.length + '개</h2>' +
+      '<p class="unused">' + (unused.length ? unused.join(' ') : '없음') + '</p></section>';
+    host.innerHTML = html;
+
+    // assignment column
+    assign = {};
+    res.cores.forEach(function (c, ci) {
+      c.gems.forEach(function (gi) { assign[ctx.rowOf[gi]] = { label: ctx.cores[ci].label, key: ctx.cores[ci].tier.key }; });
+    });
+    paintAssign();
+    last = { res: res, ctx: ctx };
+    stale = false;
+  }
+
+  /* ---------- running ---------- */
+  function setBusy(busy) {
+    $('btn-run').disabled = busy;
+    $('btn-stop').hidden = !busy;
+    $('time-sel').disabled = busy;
+  }
+  function stopWork(msg) {
+    if (worker) { try { worker.terminate(); } catch (e) {} worker = null; }
+    if (timer) { clearInterval(timer); timer = null; }
+    setBusy(false);
+    $('status').textContent = msg || '';
+  }
+
+  function expandCores() {
+    var out = [];
+    TIERS.forEach(function (t) {
+      for (var i = 0; i < t.count; i++) out.push({ cap: t.cap, score: t.score, tier: t, label: t.name + ' ' + (i + 1) });
+    });
+    return out;
+  }
+
+  function run(timeMs, quiet) {
+    var gmsg = $('gem-msg');
+    gmsg.hidden = true;
+    var cores = expandCores();
+    if (cores.length === 0) { renderEmpty('코어를 1개 이상 선택하세요.'); return; }
+    var p = parseGems();
+    gems.forEach(function (g, i) { FIELDS.forEach(function (f) { var el = $('g-' + i + '-' + f); if (el) el.classList.remove('invalid'); }); });
+    if (p.bad.length) {
+      p.bad.forEach(function (i) {
+        FIELDS.forEach(function (f) {
+          var v = String(gems[i][f]).trim(); var n = Number(v);
+          if (v === '' || !isFinite(n) || n < 0 || (f === 'x' && n === 0)) { var el = $('g-' + i + '-' + f); if (el) el.classList.add('invalid'); }
+        });
+      });
+      gmsg.hidden = false;
+      gmsg.textContent = '보석 ' + p.bad.map(function (i) { return '#' + (i + 1); }).join(', ') + '에 비었거나 잘못된 값이 있습니다. 네 칸 모두 0 이상의 숫자로 채워 주세요.';
+      return;
+    }
+    if (p.rows.length < cores.length * 4) {
+      renderFail('보석이 부족합니다. 코어 ' + cores.length + '개에는 보석 ' + (cores.length * 4) + '개가 필요한데 입력된 보석은 ' + p.rows.length + '개입니다.');
+      return;
+    }
+    stopWork('');
+    setBusy(true);
+    startedAt = Date.now();
+    var base = '계산 중';
+    $('status').textContent = base + ' 0.0초';
+    timer = setInterval(function () {
+      $('status').textContent = (worker && worker.__label ? worker.__label : base) + ' ' + ((Date.now() - startedAt) / 1000).toFixed(1) + '초';
+    }, 200);
+    var ctx = { cores: cores, rows: p.rows, rowOf: p.rowOf };
+    var src = $('solver-src').textContent;
+
+    function done(res) {
+      var secs = ((Date.now() - startedAt) / 1000).toFixed(1);
+      stopWork('');
+      if (res.error) { renderFail(res.error); return; }
+      if (res.infeasible) {
+        assign = {}; paintAssign(); last = null;
+        renderFail(res.reason || '모든 코어의 점수 조건을 동시에 만족하는 조합이 없습니다.');
+        return;
+      }
+      renderResult(res, ctx);
+      $('status').textContent = '완료 · ' + secs + '초' + (quiet ? ' (빠른 계산)' : '');
+    }
+
+    try {
+      var code = src + '\nself.onmessage=function(e){var d=e.data;var r=solveAll(d.gems,d.cores,{timeMs:d.timeMs,onProgress:function(t){self.postMessage({t:"p",text:t});}});self.postMessage({t:"d",result:r});};';
+      var blob = new Blob([code], { type: 'text/javascript' });
+      var url = URL.createObjectURL(blob);
+      var w = new Worker(url);
+      worker = w;
+      w.onmessage = function (e) {
+        if (e.data.t === 'p') { w.__label = e.data.text; }
+        else if (e.data.t === 'd') { try { URL.revokeObjectURL(url); } catch (x) {} done(e.data.result); }
+      };
+      w.onerror = function () { try { w.terminate(); } catch (x) {} worker = null; runInline(); };
+      w.postMessage({ gems: p.rows, cores: cores.map(function (c) { return { cap: c.cap, score: c.score }; }), timeMs: timeMs });
+    } catch (err) {
+      runInline();
+    }
+
+    function runInline() {
+      setTimeout(function () {
+        try {
+          var fn = new Function(src + '\nreturn solveAll;')();
+          var res = fn(p.rows, cores.map(function (c) { return { cap: c.cap, score: c.score }; }), { timeMs: timeMs });
+          done(res);
+        } catch (e2) { stopWork(''); renderFail('계산 중 오류가 났습니다. 입력값을 확인해 주세요.'); }
+      }, 30);
+    }
+  }
+
+  /* ---------- wiring ---------- */
+  $('btn-run').addEventListener('click', function () { run(Number($('time-sel').value) || 10000, false); });
+  $('btn-stop').addEventListener('click', function () { stopWork('중지했습니다'); });
+  $('btn-add').addEventListener('click', function () {
+    if (gems.length >= MAX_GEMS) return;
+    gems.push({ x: '', y: '', a: '', b: '' }); isSample = false; renderGems(); save();
+    var el = $('g-' + (gems.length - 1) + '-x'); if (el) el.focus();
+  });
+  $('btn-sample').addEventListener('click', function () { gems = sampleGems(); isSample = true; assign = {}; renderGems(); markStale(); save(); });
+  $('btn-clear').addEventListener('click', function () { gems = []; isSample = false; assign = {}; renderGems(); markStale(); save(); });
+  $('btn-paste').addEventListener('click', function () {
+    var box = $('paste'); box.hidden = !box.hidden;
+    if (!box.hidden) {
+      $('paste-box').value = gems.map(function (g) { return [g.x, g.y, g.a, g.b].join(' '); }).join('\n');
+      $('paste-box').focus();
+    }
+  });
+  $('paste-cancel').addEventListener('click', function () { $('paste').hidden = true; });
+  $('paste-apply').addEventListener('click', function () {
+    var lines = $('paste-box').value.split(/\r?\n/);
+    var out = [], skipped = 0;
+    lines.forEach(function (ln) {
+      if (!ln.trim()) return;
+      var parts = ln.trim().split(/[\s,;\t]+/).filter(function (s) { return s !== ''; });
+      var nums = parts.map(Number);
+      if (nums.length < 4 || nums.slice(0, 4).some(function (n) { return !isFinite(n) || n < 0; })) { skipped++; return; }
+      out.push({ x: String(nums[0]), y: String(nums[1]), a: String(nums[2]), b: String(nums[3]) });
+    });
+    var over = Math.max(0, out.length - MAX_GEMS);
+    gems = out.slice(0, MAX_GEMS);
+    isSample = false; assign = {}; renderGems(); markStale(); save();
+    var m = gems.length + '개 입력됨';
+    if (skipped) m += ' · 형식이 맞지 않아 건너뜀 ' + skipped + '줄';
+    if (over) m += ' · 최대 ' + MAX_GEMS + '개를 넘는 ' + over + '개는 제외';
+    $('paste-msg').textContent = m;
+  });
+
+  /* ---------- start ---------- */
+  if (!load()) { gems = sampleGems(); isSample = true; }
+  renderCores();
+  renderGems();
+  renderEmpty('계산 중입니다.');
+  run(3000, true);
+})();
+</script>
+
+</body></html>
+
+코어 보석 계산기(3).html 표시 중입니다.
